@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>MeetingScribe · 场景讲解</title>
+<style>
+  :root{ --ink:#1d1d1f; --ink2:#6e6e73; --accent:#0a84ff; --bg:#f5f5f7; }
+  *{box-sizing:border-box;margin:0}
+  body{background:#fff;color:var(--ink);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .act{height:860px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:18px;position:relative;background:#fff}
+  .act.alt{background:var(--bg)}
+  .kicker{font-size:13px;font-weight:600;letter-spacing:2px;color:var(--accent);text-transform:uppercase}
+  h2{font-size:30px;font-weight:700;letter-spacing:-.4px}
+  h2 small{font-size:16px;font-weight:500;color:var(--ink2);margin-left:10px}
+  .shot{width:1150px;border-radius:12px;overflow:hidden;
+    box-shadow:0 22px 60px #00000026,0 0 0 1px #00000012}
+  .shot img{width:100%;display:block}
+  .tag{position:absolute;top:34px;left:60px;display:flex;align-items:center;gap:10px;
+    font-size:14px;color:var(--ink2)}
+  .tag b{color:var(--ink);font-weight:600}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  .hero h1{font-size:44px;font-weight:800;letter-spacing:-.6px}
+  .hero p{font-size:19px;color:var(--ink2)}
+  .steps{display:flex;gap:14px;font-size:15px;color:var(--ink2)}
+  .steps span{background:var(--bg);border-radius:20px;padding:7px 16px}
+  .steps b{color:var(--accent);margin-right:6px}
+  .end h1{font-size:38px;font-weight:800}
+  .end p{font-size:18px;color:var(--ink2)}
+  .end .cta{background:var(--ink);color:#fff;border-radius:12px;
+    padding:14px 34px;font-size:19px;font-weight:600}
+</style>
+</head>
+<body>
+
+<section class="act hero" id="a0">
+  <div class="kicker">MEETINGSCRIBE</div>
+  <h1>录音识别 · 总结 · 复盘</h1>
+  <p>给 HR 与管理者的 Mac 桌面工具</p>
+  <div class="shot"><img src="../截图/clean/01-列表-纪要.png" alt="会议列表与纪要"></div>
+  <div class="steps"><span><b>1</b>纪要</span><span><b>2</b>要素</span><span><b>3</b>复盘</span></div>
+</section>
+
+<section class="act alt" id="a1">
+  <div class="tag"><span class="dot"></span><b>场景一</b>· 日常会议纪要</div>
+  <h2>评审会开完，纪要已经写好<small>1 分 31 秒 · 3 位说话人</small></h2>
+  <div class="shot"><img src="../截图/clean/07-V24-纪要.png" alt="V2.4 版本评审纪要"></div>
+</section>
+
+<section class="act" id="a2">
+  <div class="tag"><span class="dot"></span><b>场景二</b>· 绩效面谈</div>
+  <h2>面谈录音，自动抽取 8 条要素<small>每条附原话与时间戳</small></h2>
+  <div class="shot"><img src="../截图/clean/02-李婷-要素.png" alt="绩效谈话要素抽取"></div>
+</section>
+
+<section class="act alt" id="a3">
+  <div class="tag"><span class="dot"></span><b>场景二</b>· 绩效面谈</div>
+  <h2>对照《劳动合同法》逐条复盘<small>12 项检查 · 8 项触发</small></h2>
+  <div class="shot"><img src="../截图/clean/03-李婷-复盘顶部.png" alt="法律复盘报告"></div>
+</section>
+
+<section class="act" id="a4">
+  <div class="tag"><span class="dot"></span><b>场景二</b>· 补偿估算</div>
+  <h2>N、N+1、2N 三个数，一次算清</h2>
+  <div class="shot"><img src="../截图/clean/06-补偿估算-结果.png" alt="补偿估算器"></div>
+</section>
+
+<section class="act alt" id="a5">
+  <div class="tag"><span class="dot"></span><b>场景三</b>· 谈话留证</div>
+  <h2>转写字级时间戳，说话人自动分离</h2>
+  <div class="shot"><img src="../截图/clean/08-张明-转写.png" alt="转写页"></div>
+</section>
+
+<section class="act hero end" id="a6">
+  <div class="kicker">MEETINGSCRIBE</div>
+  <h1>一个 Mac 窗口，从录音走到复盘</h1>
+  <p>自带 API Key · ¥5.2 一次解锁 · 支付后即可下载</p>
+  <div class="cta">官网购买下载</div>
+</section>
+
+</body>
+</html>

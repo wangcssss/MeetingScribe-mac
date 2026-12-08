@@ -1,0 +1,17 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1480
+PlayResY: 860
+WrapStyle: 0
+[V4 Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sub,PingFang SC,34,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,2,1,2,40,40,42,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.92,0:00:10.65,Sub,,0,0,0,,会开完了，录音还在躺着。MeetingScribe 把一段录音做成三\N件事：纪要、要素，还有合规复盘。
+Dialogue: 0,0:00:11.50,0:00:22.87,Sub,,0,0,0,,版本评审会，一分三十一秒，三位说话人。纪要自动给出概要、讨论要点、决\N议，和带负责人截止时间的待办表。
+Dialogue: 0,0:00:23.73,0:00:30.87,Sub,,0,0,0,,换成绩效谈话场景，八条要素自动抽出来，每条都带着原话和时间戳。
+Dialogue: 0,0:00:31.72,0:00:42.51,Sub,,0,0,0,,复盘页对照劳动合同法逐条检查：十二项检查、八项触发、四项高风险，公司\N视角和员工视角并排呈现。
+Dialogue: 0,0:00:43.36,0:00:50.86,Sub,,0,0,0,,补偿估算器里填好工龄和月薪，N、N加一、2N 三个数额一次算清。
+Dialogue: 0,0:00:51.71,0:00:58.08,Sub,,0,0,0,,转写精确到字级时间戳，说话人自动分离，还能直接搜索定位。
+Dialogue: 0,0:00:58.93,0:01:07.70,Sub,,0,0,0,,纪要、要素、复盘，一个 Mac 窗口全部完成。五点二元一次解锁，官网\N购买下载。

@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeetingScribe · 从一场录音，到一次复盘</title>
+<meta name="description" content="MeetingScribe 是一款原生 macOS 会议录音复盘工具：录音或导入音频，得到带说话人分离的转写、结构化纪要、要素抽取，以及裁员与绩效面谈的劳动法逐条复盘。">
+<style>
+/* ============ Tokens ============ */
+:root{
+  --bg:#fbfbfd;
+  --bg-soft:#f5f5f8;
+  --panel:#ffffff;
+  --panel-2:#f7f7fa;
+  --text:#17181c;
+  --text-2:#52565f;
+  --text-3:#8b909c;
+  --line:#e6e7ec;
+  --line-strong:#d8dae1;
+  --accent:#4d6bfe;
+  --accent-deep:#3a55e0;
+  --accent-soft:rgba(77,107,254,.10);
+  --accent-softer:rgba(77,107,254,.05);
+  --hero-glow:rgba(77,107,254,.14);
+  --shadow-s:0 1px 2px rgba(20,24,40,.04),0 4px 14px rgba(20,24,40,.05);
+  --shadow-m:0 2px 6px rgba(20,24,40,.05),0 16px 40px rgba(20,24,40,.10);
+  --shadow-l:0 30px 80px rgba(20,24,40,.16),0 6px 18px rgba(20,24,40,.06);
+  --code-bg:#12141b;
+  --code-line:rgba(255,255,255,.10);
+  --code-text:#dfe3ee;
+  --code-dim:#7d8496;
+  --win-bg:#ffffff;
+  --win-side:#f6f6f9;
+  --win-border:#e3e4ea;
+  --win-head:#fbfbfd;
+  --chip-blue-bg:#e8eeff;--chip-blue-fg:#3a55e0;
+  --chip-green-bg:#e5f5ea;--chip-green-fg:#1f8a4c;
+  --chip-orange-bg:#fdf0e2;--chip-orange-fg:#b96a12;
+  --chip-red-bg:#fdeaea;--chip-red-fg:#c53434;
+  --chip-purple-bg:#f0ebfd;--chip-purple-fg:#6f4bc4;
+  --chip-gray-bg:#eef0f4;--chip-gray-fg:#5a6070;
+  --risk-high:#c53434;--risk-mid:#b96a12;
+  --radius:18px;
+}
+[data-theme="dark"]{
+  --bg:#0e1015;
+  --bg-soft:#12141b;
+  --panel:#161923;
+  --panel-2:#1a1d28;
+  --text:#eceef5;
+  --text-2:#a6abb9;
+  --text-3:#6f7583;
+  --line:#262a36;
+  --line-strong:#333949;
+  --accent:#6d84ff;
+  --accent-deep:#8aa0ff;
+  --accent-soft:rgba(109,132,255,.16);
+  --accent-softer:rgba(109,132,255,.08);
+  --hero-glow:rgba(109,132,255,.12);
+  --shadow-s:0 1px 2px rgba(0,0,0,.30),0 4px 14px rgba(0,0,0,.24);
+  --shadow-m:0 2px 6px rgba(0,0,0,.32),0 16px 40px rgba(0,0,0,.40);
+  --shadow-l:0 30px 80px rgba(0,0,0,.55),0 6px 18px rgba(0,0,0,.35);
+  --code-bg:#0b0d12;
+  --win-bg:#161923;
+  --win-side:#12141b;
+  --win-border:#2a2e3b;
+  --win-head:#12141b;
+  --chip-blue-bg:rgba(109,132,255,.16);--chip-blue-fg:#9db1ff;
+  --chip-green-bg:rgba(63,180,110,.16);--chip-green-fg:#6fcf95;
+  --chip-orange-bg:rgba(220,150,60,.16);--chip-orange-fg:#e8b478;
+  --chip-red-bg:rgba(225,95,95,.16);--chip-red-fg:#ef8a8a;
+  --chip-purple-bg:rgba(150,110,230,.16);--chip-purple-fg:#b49bee;
+  --chip-gray-bg:rgba(150,158,175,.14);--chip-gray-fg:#9aa1b2;
+  --risk-high:#ef8a8a;--risk-mid:#e8b478;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+  background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  line-height:1.6;transition:background .35s ease,color .35s ease;
+}
+::selection{background:var(--accent-soft)}
+a{color:inherit;text-decoration:none}
+.container{max-width:1120px;margin:0 auto;padding:0 28px}
+section{scroll-margin-top:84px}
+
+/* ============ Nav ============ */
+.nav{
+  position:sticky;top:0;z-index:60;
+  background:var(--bg);
+  background:color-mix(in srgb,var(--bg) 82%,transparent);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid var(--line);
+  transition:background .35s ease,border-color .35s ease;
+}
+.nav-inner{max-width:1280px;margin:0 auto;padding:0 24px;height:60px;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15.5px;letter-spacing:-.01em}
+.brand svg{display:block}
+.nav-links{display:flex;gap:26px;margin-left:auto;font-size:14px;color:var(--text-2)}
+.nav-links a{transition:color .2s ease}
+.nav-links a:hover{color:var(--text)}
+.nav-actions{display:flex;align-items:center;gap:10px}
+.theme-btn{
+  width:36px;height:36px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel);color:var(--text-2);cursor:pointer;display:grid;place-items:center;
+  transition:border-color .2s ease,color .2s ease,transform .2s ease;
+}
+.theme-btn:hover{border-color:var(--line-strong);color:var(--text);transform:translateY(-1px)}
+.theme-btn .moon{display:none}
+[data-theme="dark"] .theme-btn .moon{display:block}
+[data-theme="dark"] .theme-btn .sun{display:none}
+/* download dropdown */
+.dd{position:relative}
+.dd-toggle{
+  display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 16px;border-radius:10px;
+  background:var(--accent);color:#fff;font-size:14px;font-weight:600;border:none;cursor:pointer;
+  transition:background .2s ease,transform .2s ease,box-shadow .2s ease;
+}
+.dd-toggle:hover{background:var(--accent-deep);transform:translateY(-1px);box-shadow:0 6px 18px var(--hero-glow)}
+.dd-toggle svg{opacity:.85}
+.dd-menu{
+  position:absolute;right:0;top:calc(100% + 8px);min-width:230px;padding:6px;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-m);
+  opacity:0;visibility:hidden;transform:translateY(-6px);transition:all .18s ease;
+}
+.dd.open .dd-menu{opacity:1;visibility:visible;transform:translateY(0)}
+.dd-menu a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13.5px;color:var(--text)}
+.dd-menu a:hover{background:var(--accent-softer)}
+.dd-menu .sub{color:var(--text-3);font-size:11.5px;margin-top:1px}
+.dd-menu .row{display:flex;flex-direction:column;line-height:1.35}
+.dd-menu .ico{width:30px;height:30px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);display:grid;place-items:center;color:var(--text-2);flex:none}
+
+/* ============ Hero ============ */
+.hero{position:relative;overflow:hidden;padding:96px 0 88px}
+.hero::before{
+  content:"";position:absolute;inset:-40% -20% auto auto;width:72%;height:120%;
+  background:radial-gradient(ellipse at 70% 30%,var(--hero-glow),transparent 62%);
+  pointer-events:none;
+}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:64px;align-items:center;position:relative}
+.badge{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;
+  border:1px solid var(--line);background:var(--panel);color:var(--text-2);
+  font-size:12.5px;font-weight:600;letter-spacing:.02em;box-shadow:var(--shadow-s);
+}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.hero h1{margin-top:26px;font-size:60px;line-height:1.12;letter-spacing:-.035em;font-weight:800}
+.hero h1 .zh{display:block;font-size:44px;letter-spacing:-.02em;margin-top:10px;font-weight:700;color:var(--text)}
+.hero .sub{margin-top:22px;font-size:19px;color:var(--text);font-weight:500}
+.hero .desc{margin-top:12px;font-size:15.5px;color:var(--text-2);max-width:46ch}
+.hero-cta{margin-top:34px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.btn-primary{
+  display:inline-flex;align-items:center;gap:9px;height:48px;padding:0 26px;border-radius:13px;
+  background:var(--accent);color:#fff;font-size:16px;font-weight:650;border:none;cursor:pointer;
+  transition:background .2s ease,transform .2s ease,box-shadow .2s ease;
+}
+.btn-primary:hover{background:var(--accent-deep);transform:translateY(-2px);box-shadow:0 10px 28px var(--hero-glow)}
+.hero-note{font-size:12.5px;color:var(--text-3);line-height:1.5}
+
+/* product window mock */
+.win{
+  background:var(--win-bg);border:1px solid var(--win-border);border-radius:18px;
+  box-shadow:var(--shadow-l);overflow:hidden;transition:transform .5s cubic-bezier(.2,.7,.2,1),box-shadow .35s ease;
+}
+.win-head{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--win-head);border-bottom:1px solid var(--win-border)}
+.tl{display:flex;gap:7px}
+.tl i{width:11px;height:11px;border-radius:50%}
+.tl i:nth-child(1){background:#ff5f57}.tl i:nth-child(2){background:#febc2e}.tl i:nth-child(3){background:#28c840}
+.win-title{margin:0 auto;font-size:12px;color:var(--text-3);font-weight:600;letter-spacing:.01em;padding-right:52px}
+.win-body{display:flex;height:432px}
+.win-side{width:196px;flex:none;background:var(--win-side);border-right:1px solid var(--win-border);padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.side-search{
+  display:flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:999px;
+  background:var(--win-bg);border:1px solid var(--win-border);color:var(--text-3);font-size:11.5px;
+}
+.side-label{font-size:10.5px;color:var(--text-3);font-weight:700;margin:6px 4px 0;letter-spacing:.04em}
+.meet{padding:9px 10px;border-radius:11px;display:flex;flex-direction:column;gap:5px;cursor:default;transition:background .2s ease}
+.meet:hover{background:var(--accent-softer)}
+.meet.sel{background:var(--accent-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)}
+.meet .t{font-size:12px;font-weight:600;color:var(--text);line-height:1.35}
+.meet .m{font-size:10.5px;color:var(--text-3);display:flex;align-items:center;gap:6px}
+.chip{display:inline-flex;align-items:center;height:17px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.02em}
+.chip.blue{background:var(--chip-blue-bg);color:var(--chip-blue-fg)}
+.chip.red{background:var(--chip-red-bg);color:var(--chip-red-fg)}
+.chip.orange{background:var(--chip-orange-bg);color:var(--chip-orange-fg)}
+.chip.purple{background:var(--chip-purple-bg);color:var(--chip-purple-fg)}
+.chip.green{background:var(--chip-green-bg);color:var(--chip-green-fg)}
+.chip.gray{background:var(--chip-gray-bg);color:var(--chip-gray-fg)}
+.win-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.main-tabs{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid var(--win-border)}
+.main-tabs span{font-size:11.5px;color:var(--text-3);padding:6px 12px 8px;border-bottom:2px solid transparent}
+.main-tabs span.on{color:var(--text);font-weight:700;border-bottom-color:var(--accent)}
+.tlines{flex:1;padding:10px 16px 6px;overflow:hidden;display:flex;flex-direction:column}
+.trow{display:flex;gap:10px;padding:8px 10px;border-radius:10px;align-items:flex-start}
+.trow .ts{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:var(--text-3);width:44px;flex:none;padding-top:2px}
+.trow .av{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:10px;font-weight:800;color:#fff}
+.av.a1{background:#4d6bfe}.av.a2{background:#2fa46b}.av.a3{background:#9a6cf0}
+.trow .tx{font-size:12px;color:var(--text-2);line-height:1.5;min-width:0}
+.trow .tx b{color:var(--text);font-weight:650;display:block;font-size:10.5px;margin-bottom:1px}
+.trow.playing{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
+.trow.playing .tx{color:var(--text)}
+.playerbar{
+  display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--win-border);
+  background:var(--win-head);
+}
+.pb-btn{width:30px;height:26px;border-radius:8px;background:var(--panel-2);border:1px solid var(--win-border);display:grid;place-items:center;color:var(--text-2);font-size:8.5px;font-weight:700;flex:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.pb-play{width:30px;height:30px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none;color:#fff}
+.pb-track{flex:1;height:4px;border-radius:2px;background:var(--line);position:relative}
+.pb-track::before{content:"";position:absolute;left:0;top:0;bottom:0;width:38%;background:var(--accent);border-radius:2px}
+.pb-track::after{content:"";position:absolute;left:38%;top:50%;transform:translate(-50%,-50%);width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.pb-time{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:var(--text-3);flex:none}
+
+/* ============ Section scaffolding ============ */
+.sec{padding:104px 0}
+.sec.alt{background:var(--bg-soft);border-block:1px solid var(--line)}
+.sec-head{max-width:720px;margin-bottom:56px}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.14em;color:var(--accent);text-transform:uppercase}
+.sec-head h2{margin-top:14px;font-size:40px;line-height:1.2;letter-spacing:-.025em;font-weight:800}
+.sec-head p{margin-top:14px;font-size:16px;color:var(--text-2)}
+
+/* ============ Pipeline ============ */
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;position:relative}
+.pipe-step{
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px 20px;
+  box-shadow:var(--shadow-s);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;
+  position:relative;
+}
+.pipe-step:hover{transform:translateY(-4px);box-shadow:var(--shadow-m);border-color:var(--line-strong)}
+.pipe-step .no{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--text-3);letter-spacing:.08em}
+.pipe-step .ic{width:40px;height:40px;border-radius:11px;background:var(--accent-softer);border:1px solid var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin:12px 0 14px}
+.pipe-step h3{font-size:16.5px;font-weight:700;letter-spacing:-.01em}
+.pipe-step p{margin-top:8px;font-size:13px;color:var(--text-2);line-height:1.55}
+.pipe-arrow{position:absolute;top:50%;right:-13px;transform:translateY(-50%);color:var(--text-3);z-index:2;opacity:.6}
+.pipe-step:last-child .pipe-arrow{display:none}
+
+/* ============ Features ============ */
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center;padding:56px 0}
+.feat.wide{grid-template-columns:1fr}
+.feat.wide .sec-cards{grid-template-columns:repeat(4,1fr)}
+.feat + .feat{border-top:1px solid var(--line)}
+.feat.flip .feat-copy{order:2}
+.feat-copy .tag{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.1em;text-transform:uppercase}
+.feat-copy h3{margin-top:14px;font-size:30px;line-height:1.25;letter-spacing:-.02em;font-weight:800}
+.feat-copy .lead{margin-top:14px;font-size:15.5px;color:var(--text-2)}
+.feat-list{margin-top:20px;display:flex;flex-direction:column;gap:11px}
+.feat-list li{display:flex;gap:10px;font-size:14px;color:var(--text-2);line-height:1.55;list-style:none}
+.feat-list .ck{flex:none;width:18px;height:18px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin-top:2px}
+.feat-visual{position:relative}
+.shot{background:var(--win-bg);border:1px solid var(--win-border);border-radius:16px;box-shadow:var(--shadow-m);overflow:hidden;transition:transform .3s ease,box-shadow .3s ease}
+.shot:hover{transform:translateY(-4px);box-shadow:var(--shadow-l)}
+.shot-head{display:flex;align-items:center;gap:8px;padding:10px 13px;background:var(--win-head);border-bottom:1px solid var(--win-border)}
+.shot-head .cap{margin:0 auto;font-size:11.5px;color:var(--text-3);font-weight:600;padding-right:44px}
+.shot img{display:block;width:100%;height:auto}
+.shot-cap{margin-top:12px;font-size:12px;color:var(--text-3);text-align:center}
+.story-wrap{max-width:1000px;margin:0 auto}
+.story-wrap video{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--win-border);box-shadow:var(--shadow-l);background:#000}
+.scn{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.scn-card .shot{margin-bottom:22px}
+.scn-card h3{margin-top:12px;font-size:19px;line-height:1.35;letter-spacing:-.015em;font-weight:700}
+.scn-card p{margin-top:10px;font-size:14px;line-height:1.65;color:var(--text-2)}
+@media (max-width:900px){.scn{grid-template-columns:1fr}}
+/* keychain mock card */
+.sec-cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.mini{background:var(--win-bg);border:1px solid var(--win-border);border-radius:16px;padding:20px;box-shadow:var(--shadow-s);transition:transform .25s ease,box-shadow .25s ease}
+.mini:hover{transform:translateY(-3px);box-shadow:var(--shadow-m)}
+.mini .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--accent-softer);color:var(--accent);border:1px solid var(--accent-soft)}
+.mini h4{margin-top:12px;font-size:14.5px;font-weight:700}
+.mini p{margin-top:6px;font-size:12.5px;color:var(--text-2);line-height:1.55}
+
+/* ============ Quick start ============ */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 24px;box-shadow:var(--shadow-s);display:flex;flex-direction:column;transition:transform .25s ease,box-shadow .25s ease}
+.step:hover{transform:translateY(-4px);box-shadow:var(--shadow-m)}
+.step .no{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
+.step h3{margin-top:14px;font-size:17px;font-weight:700}
+.step p{margin-top:8px;font-size:13.5px;color:var(--text-2);line-height:1.6;flex:1}
+.code{
+  margin-top:16px;background:var(--code-bg);border-radius:12px;padding:14px 14px 14px 16px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.8;color:var(--code-text);
+  position:relative;overflow-x:auto;border:1px solid var(--code-line);
+}
+.code .p{color:#6ee7a0;margin-right:8px}
+.code .c{color:var(--code-dim)}
+.code .k{color:#9db1ff}
+.copy-btn{
+  position:absolute;top:8px;right:8px;height:26px;padding:0 10px;border-radius:7px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#aab2c5;
+  font-size:11px;cursor:pointer;transition:all .2s ease;font-family:inherit;
+}
+.copy-btn:hover{background:rgba(255,255,255,.14);color:#fff}
+.copy-btn.ok{color:#6ee7a0;border-color:rgba(110,231,160,.4)}
+.path-note{margin-top:10px;font-size:11.5px;color:var(--text-3);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* ============ Download CTA ============ */
+.dl{
+  background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-m);
+  padding:64px 48px;text-align:center;position:relative;overflow:hidden;
+}
+.dl::before{content:"";position:absolute;top:-140px;left:50%;transform:translateX(-50%);width:640px;height:320px;background:radial-gradient(ellipse,var(--hero-glow),transparent 65%);pointer-events:none}
+.dl h2{position:relative;font-size:38px;letter-spacing:-.025em;font-weight:800;line-height:1.2}
+.dl .sub{position:relative;margin-top:14px;font-size:15.5px;color:var(--text-2)}
+.dl .btns{position:relative;margin-top:30px;display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
+.btn-ghost{
+  display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 22px;border-radius:13px;
+  border:1px solid var(--line-strong);background:var(--panel);color:var(--text);font-size:15px;font-weight:600;cursor:pointer;
+  transition:all .2s ease;
+}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-2px)}
+.cost{
+  position:relative;margin:26px auto 0;max-width:640px;font-size:12.5px;color:var(--text-3);line-height:1.7;
+}
+.cost b{color:var(--text-2);font-weight:600}
+
+/* ============ Pricing ============ */
+.price-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:44px}
+.price-grid.one{grid-template-columns:1fr;max-width:640px;margin-left:auto;margin-right:auto}
+.price-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:34px 30px 30px;box-shadow:var(--shadow-s);display:flex;flex-direction:column;position:relative;transition:transform .25s ease,box-shadow .25s ease}
+.price-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-m)}
+.price-card h3{font-size:19px;font-weight:800;letter-spacing:-.01em}
+.price-card .who{margin-top:6px;font-size:13px;color:var(--text-3)}
+.price-num{margin:20px 0 4px;font-size:38px;font-weight:800;letter-spacing:-.03em}
+.price-num small{font-size:14px;font-weight:600;color:var(--text-3);letter-spacing:0}
+.price-list{margin:18px 0 24px;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:13.5px;color:var(--text-2)}
+.price-list li{display:flex;gap:9px;align-items:flex-start}
+.price-list li::before{content:"✓";color:var(--accent);font-weight:800;flex:none}
+.pay-btns{margin-top:auto;display:flex;gap:12px;padding-top:8px}
+.pay{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s ease;border:1px solid transparent;color:#fff}
+.pay:hover{transform:translateY(-2px);box-shadow:var(--shadow-s)}
+.pay-alipay{background:#1677ff}
+.pay-wechat{background:#07c160}
+.pay-free{background:var(--panel);border-color:var(--line-strong);color:var(--text)}
+.pay-free:hover{border-color:var(--accent);color:var(--accent)}
+.price-note{margin-top:16px;font-size:12px;color:var(--text-3);line-height:1.7}
+
+/* ============ Footer ============ */
+footer{border-top:1px solid var(--line);padding:44px 0 56px;background:var(--bg)}
+.foot{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.foot .brand{font-size:14.5px}
+.foot-links{display:flex;gap:22px;font-size:13px;color:var(--text-2)}
+.foot-links a{transition:color .2s}
+.foot-links a:hover{color:var(--accent)}
+.foot-copy{width:100%;margin-top:26px;padding-top:22px;border-top:1px solid var(--line);font-size:12.5px;color:var(--text-3);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* ============ Reveal ============ */
+html.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+html.js .reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  html.js .reveal{opacity:1;transform:none;transition:none}
+  *{transition-duration:.01ms !important;animation-duration:.01ms !important}
+}
+
+/* ============ Responsive ============ */
+@media (max-width:1080px){
+  .hero-grid{grid-template-columns:1fr 500px;gap:40px}
+  .hero h1{font-size:52px}.hero h1 .zh{font-size:38px}
+  .pipe{grid-template-columns:repeat(3,1fr)}
+  .pipe-arrow{display:none !important}
+}
+@media (max-width:900px){
+  .nav-links{display:none}
+  .hero{padding:64px 0 56px}
+  .hero-grid{grid-template-columns:1fr}
+  .hero-visual{max-width:560px}
+  .sec{padding:72px 0}
+  .sec-head h2{font-size:32px}
+  .feat{grid-template-columns:1fr;gap:36px;padding:44px 0}
+  .feat.wide .sec-cards{grid-template-columns:1fr 1fr}
+  .price-grid{grid-template-columns:1fr}
+  .feat.flip .feat-copy{order:0}
+  .steps{grid-template-columns:1fr}
+  .pipe{grid-template-columns:1fr 1fr}
+  .dl{padding:48px 24px}
+  .dl h2{font-size:30px}
+}
+@media (max-width:560px){
+  .hero h1{font-size:40px}.hero h1 .zh{font-size:30px}
+  .pipe{grid-template-columns:1fr}
+  .sec-cards{grid-template-columns:1fr}
+  .win-side{display:none}
+  .win-body{height:380px}
+  .container{padding:0 20px}
+}
+</style>
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+
+<!-- ================= Nav ================= -->
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="MeetingScribe 首页">
+      <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="19" height="19" rx="6" stroke="var(--accent)" stroke-width="1.6"/>
+        <path d="M6.5 11.5v-3M9.2 13.5v-7M11.9 12v-4M14.6 14v-8M17 11v-2" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+      MeetingScribe
+    </a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#scenarios">场景</a>
+      <a href="#features">功能</a>
+      <a href="#pipeline">流程</a>
+      <a href="#pricing">定价</a>
+      <a href="#quickstart">快速开始</a>
+      <a href="#download">下载</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="dd" id="navDd">
+        <button class="dd-toggle" id="navDdBtn" aria-haspopup="true" aria-expanded="false">
+          下载桌面版
+          <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="dd-menu" role="menu">
+          <a href="#buy" data-buy role="menuitem">
+            <span class="ico"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M7.5 1.5c1.6 0 2.9 1.2 3 2.8 1.5.4 2.5 1.7 2.5 3.2 0 1.9-1.5 3.3-3.4 3.3H5.4C3.5 10.8 2 9.4 2 7.5c0-1.6 1.1-2.9 2.6-3.2.2-1.6 1.4-2.8 2.9-2.8z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M7.5 6v4M5.6 8.2 7.5 10l1.9-1.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="row">macOS（Apple 芯片）<span class="sub">¥5.2 解锁 · DMG 约 1.8 MB · 需要 macOS 13+</span></span>
+          </a>
+        </div>
+      </div>
+      <button class="theme-btn" id="themeBtn" aria-label="切换深浅色外观" title="切换深浅色外观">
+        <svg class="sun" width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <svg class="moon" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M13.5 9.8A6 6 0 0 1 6.2 2.5a6 6 0 1 0 7.3 7.3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ================= Hero ================= -->
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="badge"><span class="dot"></span>Preview · MeetingScribe 1.0 已发布</span>
+      <h1>MeetingScribe<span class="zh">从一场录音，到一次复盘。</span></h1>
+      <p class="sub">原生 macOS 的会议录音复盘工具。</p>
+      <p class="desc">录音或导入音频，得到带说话人分离的转写稿、结构化纪要与待办要素；裁员与绩效面谈，还能按劳动法逐条复盘，每一句结论都能点回原声。一次付费 ¥5.2 解锁下载，自带 API Key 配置即用。</p>
+      <div class="hero-cta">
+        <a class="btn-primary" href="#buy" data-buy>
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M7.5 1.5c1.6 0 2.9 1.2 3 2.8 1.5.4 2.5 1.7 2.5 3.2 0 1.9-1.5 3.3-3.4 3.3H5.4C3.5 10.8 2 9.4 2 7.5c0-1.6 1.1-2.9 2.6-3.2.2-1.6 1.4-2.8 2.9-2.8z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M7.5 6v4M5.6 8.2 7.5 10l1.9-1.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          下载 for macOS
+        </a>
+        <a class="btn-ghost" href="#story">看 1 分钟讲解</a>
+        <span class="hero-note">需要 macOS 13 或更高版本<br>Apple 芯片 · DMG 约 1.8 MB</span>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="win" aria-hidden="true">
+        <div class="win-head">
+          <span class="tl"><i></i><i></i><i></i></span>
+          <span class="win-title">与张明的岗位调整沟通</span>
+        </div>
+        <div class="win-body">
+          <aside class="win-side">
+            <span class="side-search">
+              <svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="4.8" cy="4.8" r="3.3" stroke="currentColor" stroke-width="1.2"/><path d="m7.4 7.4 2 2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              搜索会议或转写内容
+            </span>
+            <span class="side-label">最近会议</span>
+            <div class="meet sel">
+              <span class="chip red">裁员沟通</span>
+              <span class="t">与张明的岗位调整沟通</span>
+              <span class="m">2 人 · 2 分 49 秒</span>
+            </div>
+            <div class="meet">
+              <span class="chip orange">绩效谈话</span>
+              <span class="t">李婷的 Q3 绩效反馈面谈</span>
+              <span class="m">2 人 · 2 分 15 秒</span>
+            </div>
+            <div class="meet">
+              <span class="chip blue">会议</span>
+              <span class="t">V2.4 版本评审</span>
+              <span class="m">3 人 · 1 分 31 秒</span>
+            </div>
+            <div class="meet">
+              <span class="chip purple">访谈</span>
+              <span class="t">客户访谈 · 华东连锁零售</span>
+              <span class="m">待生成纪要</span>
+            </div>
+          </aside>
+          <div class="win-main">
+            <div class="main-tabs"><span>纪要</span><span>要素</span><span>复盘</span><span class="on">转写</span><span>字幕</span></div>
+            <div class="tlines">
+              <div class="trow"><span class="ts">00:00</span><span class="av a1">王</span><span class="tx"><b>HR 王</b>今天想跟你聊聊岗位调整的事，公司这边有一些变化。</span></div>
+              <div class="trow"><span class="ts">00:10</span><span class="av a2">张</span><span class="tx"><b>张明</b>上周就听到风声了，具体是哪个环节出了问题？</span></div>
+              <div class="trow playing"><span class="ts">00:30</span><span class="av a2">张</span><span class="tx"><b>张明</b>如果我自己不提离职呢，走的是什么流程？</span></div>
+              <div class="trow"><span class="ts">00:36</span><span class="av a1">王</span><span class="tx"><b>HR 王</b>那就走公司流程，N 加 1，补偿标准和公司制度里写的一样。</span></div>
+              <div class="trow"><span class="ts">00:45</span><span class="av a2">张</span><span class="tx"><b>张明</b>N 加 1 的基数怎么算，包含年终奖吗？</span></div>
+              <div class="trow"><span class="ts">00:56</span><span class="av a3">P</span><span class="tx"><b>HRBP</b>计算口径我们会出一份书面材料，写清楚。</span></div>
+            </div>
+            <div class="playerbar">
+              <span class="pb-btn">−15s</span>
+              <span class="pb-play"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2.5 1.5v7l6-3.5z"/></svg></span>
+              <span class="pb-btn">+15s</span>
+              <span class="pb-track"></span>
+              <span class="pb-time">01:04 / 02:49</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 场景讲解视频 ================= -->
+<section class="sec alt" id="story">
+  <div class="container">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Demo</div>
+      <h2>一分多钟，看完一次完整复盘</h2>
+      <p>真实 App 画面：从会议纪要与待办，到绩效面谈的要素抽取、法律复盘与补偿估算。</p>
+    </div>
+    <div class="story-wrap reveal">
+      <video controls preload="metadata" playsinline poster="./assets/meetingscribe-视频封面.jpg" width="1400" height="810">
+        <source src="./assets/meetingscribe-场景讲解.mp4" type="video/mp4">
+        你的浏览器不支持内嵌视频。
+      </video>
+      <p class="shot-cap">旁白讲解 · 画面均为 MeetingScribe 实际界面</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Scenarios ================= -->
+<section class="sec" id="scenarios">
+  <div class="container">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Scenarios</div>
+      <h2>三种录音，三种用法</h2>
+      <p>导入音频时选好场景，纪要、要素与复盘就按这个场景的口径组织。</p>
+    </div>
+    <div class="scn">
+      <article class="scn-card reveal">
+        <div class="shot">
+          <div class="shot-head"><span class="tl"><i></i><i></i><i></i></span><span class="cap">复盘 · 绩效谈话</span></div>
+          <img src="./assets/场景-复盘.jpg" alt="绩效面谈复盘页：12 项检查、8 项触发，公司与员工双视角" width="1400" height="810" loading="lazy">
+        </div>
+        <span class="chip red">裁员 / 绩效面谈</span>
+        <h3>谈完不认账：「面谈时没说过这个」</h3>
+        <p>录音打开就是底稿：8 条要素各带原话与时间戳；复盘页逐条对照《劳动合同法》，高风险标红、双视角并列；补偿估算器把 N、N+1、2N 三个数一次算清。</p>
+      </article>
+      <article class="scn-card reveal">
+        <div class="shot">
+          <div class="shot-head"><span class="tl"><i></i><i></i><i></i></span><span class="cap">纪要 · 版本评审</span></div>
+          <img src="./assets/场景-纪要.jpg" alt="版本评审纪要页：概要、讨论要点、决议事项与待办表格" width="1400" height="810" loading="lazy">
+        </div>
+        <span class="chip blue">日常会议</span>
+        <h3>一小时的评审会，没人愿意写纪要</h3>
+        <p>导入录音，纪要顺手写好：一句话概要、讨论要点、决议事项，待办表格带负责人与截止时间。录音里没说的一律标「未指定」，一键复制直接粘进微信或邮件。</p>
+      </article>
+      <article class="scn-card reveal">
+        <div class="shot">
+          <div class="shot-head"><span class="tl"><i></i><i></i><i></i></span><span class="cap">转写 · 岗位调整沟通</span></div>
+          <img src="./assets/场景-转写.jpg" alt="转写页：字级时间戳、说话人分离与全文搜索" width="1400" height="810" loading="lazy">
+        </div>
+        <span class="chip purple">访谈 / 谈话留证</span>
+        <h3>客户访谈、入职与离职谈话，录了更要查得到</h3>
+        <p>转写自动分离说话人，时间戳精确到字；全文搜索直达那一秒，点一行听回当时的语气。还能导出 SRT 字幕与 Markdown，档案留在本机。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Pipeline ================= -->
+<section class="sec alt" id="pipeline">
+  <div class="container">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Pipeline</div>
+      <h2>从录音到复盘，一条链路</h2>
+      <p>五个环节自动衔接，全程无需手动导出。转写由云端语音识别完成，纪要与复盘由大模型生成。</p>
+    </div>
+    <div class="pipe">
+      <div class="pipe-step reveal">
+        <span class="no">01</span>
+        <span class="ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="6.8" y="1.8" width="4.4" height="8.4" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M3.8 8.6a5.2 5.2 0 0 0 10.4 0M9 13.8v2.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+        <h3>录音</h3>
+        <p>App 内原生录音，实时电平与计时；整个窗口可拖放导入 m4a / mp3 / wav 等格式，批量排队处理。</p>
+        <span class="pipe-arrow"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5 2.5 9.5 7 5 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div class="pipe-step reveal">
+        <span class="no">02</span>
+        <span class="ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 9h1.5M5 6v6M8 3.5v11M11 5.5v7M14 8h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+        <h3>转写</h3>
+        <p>云端语音转写，带说话人分离与时间戳；句级 / 字级精度可切换，长录音自动切片再跨片对齐说话人。</p>
+        <span class="pipe-arrow"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5 2.5 9.5 7 5 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div class="pipe-step reveal">
+        <span class="no">03</span>
+        <span class="ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 2.5h7L15 6.5v9h-11z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 9h6M6.5 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+        <h3>纪要</h3>
+        <p>按场景生成结构化纪要：一句话概要、讨论要点、决议事项与待办表格。录音中未提及的信息一律标注，不会替你编造。</p>
+        <span class="pipe-arrow"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5 2.5 9.5 7 5 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div class="pipe-step reveal">
+        <span class="no">04</span>
+        <span class="ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2.5 4.5 4 6l3-3.5M2.5 10.5 4 12l3-3.5M2.5 16l1.5 1.5 3-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -2.5)"/><path d="M10.5 5h5M10.5 10h5M10.5 15h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+        <h3>要素</h3>
+        <p>待办、决策、风险从对话中抽取成表格，每条带负责人与截止时间，可一键复制纯文本直接粘进微信或邮件。</p>
+        <span class="pipe-arrow"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5 2.5 9.5 7 5 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div class="pipe-step reveal">
+        <span class="no">05</span>
+        <span class="ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 1.8 15.5 4v5c0 3.6-2.6 6.2-6.5 7.4C5.1 15.2 2.5 12.6 2.5 9V4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.3 9 8.2 11l3.6-3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <h3>复盘</h3>
+        <p>裁员与绩效面谈触发规则包：逐条对照《劳动合同法》条文，双视角标注风险等级，引用原话一键跳回音频。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Features ================= -->
+<section class="sec" id="features">
+  <div class="container">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Features</div>
+      <h2>复盘，不止于文字</h2>
+      <p>转写、纪要、要素、复盘四个层面都为一场严肃的对话准备。以下是 App 的真实界面。</p>
+    </div>
+
+    <!-- F1 transcript + playback -->
+    <div class="feat">
+      <div class="feat-copy reveal">
+        <span class="tag">Transcript · Playback</span>
+        <h3>每一句话，都能听回开头</h3>
+        <p class="lead">转写行自带时间戳，点一下就从那句开始播放。语气和迟疑，恰恰是复盘时最关键的信息。</p>
+        <ul class="feat-list">
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>说话人自动分离，可按「时间顺序 / 按说话人」两种视图阅读</li>
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>播放中当前行高亮并自动跟随滚动，±15 秒快进快退</li>
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>句级 / 字级时间戳可切换，字级能精确定位到每一个词</li>
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>App 内录音转写成功后自动归档原声；全文搜索命中高亮，还能本地生成 SRT 字幕</li>
+        </ul>
+      </div>
+      <div class="feat-visual reveal">
+        <div class="shot">
+          <div class="shot-head"><span class="tl"><i></i><i></i><i></i></span><span class="cap">转写 · 时间顺序</span></div>
+          <img src="./assets/transcript.png" alt="MeetingScribe 转写页：说话人徽标、时间戳与逐句文本" width="1720" height="1400" loading="lazy">
+        </div>
+        <p class="shot-cap">真实 App 界面 · 说话人徽标与逐句时间戳</p>
+      </div>
+    </div>
+
+    <!-- F2 scenarios -->
+    <div class="feat flip">
+      <div class="feat-copy reveal">
+        <span class="tag">Scenarios</span>
+        <h3>五种会议，五套口径</h3>
+        <p class="lead">场景决定纪要的结构、要素的口径，以及要不要出复盘报告。选错场景不用重新导入，切换后基于已有转写重跑文本分析。</p>
+        <ul class="feat-list">
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>通用会议 / 头脑风暴 / 面试访谈，各自适配的纪要模板</li>
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>裁员沟通与绩效谈话额外产出复盘报告</li>
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>待办表格带负责人与截止时间，未提及的信息标「未指定」</li>
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>纪要、待办、转写一键复制纯文本；Markdown / SRT 导出到「文稿」，可多场合并</li>
+        </ul>
+      </div>
+      <div class="feat-visual reveal">
+        <div class="shot">
+          <div class="shot-head"><span class="tl"><i></i><i></i><i></i></span><span class="cap">纪要 · 裁员沟通</span></div>
+          <img src="./assets/summary.png" alt="MeetingScribe 纪要页：一句话概要、讨论要点、决议事项与待办表格" width="1720" height="1400" loading="lazy">
+        </div>
+        <p class="shot-cap">真实 App 界面 · 概要、要点、决议与待办表格</p>
+      </div>
+    </div>
+
+    <!-- F3 legal review -->
+    <div class="feat">
+      <div class="feat-copy reveal">
+        <span class="tag">Legal Review</span>
+        <h3>复盘结果，敢放进会议纪要</h3>
+        <p class="lead">内置解除劳动关系与绩效考核两套规则包，逐条对照《劳动合同法》第 36、39、40、46 条与 N+1 补偿口径，只呈现事实与口径差异，不构成法律意见。</p>
+        <ul class="feat-list">
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>公司视角与员工视角并列陈述，差异一目了然</li>
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>高 / 中 / 低 / 提示四级风险徽标，默认只显示已触发项</li>
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>每条结论附「依据原话」，点时间戳直接听回那段音频</li>
+          <li><span class="ck"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4 7.2 8 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>「还缺哪些信息」单独列出，避免拿不完整的记录做判断</li>
+        </ul>
+      </div>
+      <div class="feat-visual reveal">
+        <div class="shot">
+          <div class="shot-head"><span class="tl"><i></i><i></i><i></i></span><span class="cap">复盘 · 解除劳动关系规则包</span></div>
+          <img src="./assets/review.png" alt="MeetingScribe 复盘页：法条对照、风险等级徽标与公司/员工双视角" width="1720" height="1400" loading="lazy">
+        </div>
+        <p class="shot-cap">真实 App 界面 · 法条对照与双视角分析</p>
+      </div>
+    </div>
+
+    <!-- F4 local-first -->
+    <div class="feat wide">
+      <div class="feat-copy reveal">
+        <span class="tag">Local-first · Security</span>
+        <h3>数据留在你的 Mac，钥匙进钥匙串</h3>
+        <p class="lead">会议记录与归档音频都存在本机存储目录，不经过任何第三方服务器。识别与纪要走你自己的按量付费模型账号，各付各的钱。</p>
+        <div class="sec-cards">
+          <div class="mini reveal">
+            <span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.6h4.9A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
+            <h4>本地存储</h4>
+            <p>会议库、转写与归档音频全在本机目录；删除会议连归档一起清除。</p>
+          </div>
+          <div class="mini reveal">
+            <span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="3" y="7" width="10" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="10.2" r="1" fill="currentColor"/></svg></span>
+            <h4>钥匙串保管 API Key</h4>
+            <p>Key 存 macOS 钥匙串，优先级最高；设置页一键测试连接。</p>
+          </div>
+          <div class="mini reveal">
+            <span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1.8 14 4.6v6.8L8 14.2 2 11.4V4.6z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.5 8.5 7.2 10l3.5-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <h4>抗抖动</h4>
+            <p>服务端过载自动退避重试，必要时切换备用模型，状态栏如实显示实际使用的模型。</p>
+          </div>
+          <div class="mini reveal">
+            <span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 12.5h10M4.5 9.5a4.5 4.5 0 0 1 7 0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M8 12.5v.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <h4>断网不丢稿</h4>
+            <p>转写稿先落盘，联网后点「重试生成纪要」，不用重新识别音频。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Quick start ================= -->
+<section class="sec alt" id="quickstart">
+  <div class="container">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Quick Start</div>
+      <h2>三步，跑通第一场复盘</h2>
+      <p>不需要安装任何依赖。也可以从源码构建，只要 Command Line Tools 自带的 swiftc。</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <span class="no">1</span>
+        <h3>安装</h3>
+        <p>支付 ¥5.2 获得兑换码，在官网「获取下载」处输入，得到 DMG 下载链接（10 分钟内有效）。把 MeetingScribe 拖进「应用程序」即可。约 1.8 MB，原生 Apple 芯片二进制。首次打开若提示「身份不明的开发者」，右键点 App 选「打开」即可放行。</p>
+        <div class="code"><button class="copy-btn" type="button">复制</button><code><span class="p">$</span>open MeetingScribe.dmg   <span class="c"># 拖进「应用程序」</span></code></div>
+      </div>
+      <div class="step reveal">
+        <span class="no">2</span>
+        <h3>配置 API Key</h3>
+        <p>在模型服务商处申请一把<b>按量付费</b> API Key，在 App「设置 → API」粘贴并点「测试连接」即可开始，用量直接与服务商结算。</p>
+        <div class="code"><button class="copy-btn" type="button">复制</button><code><span class="k">设置 → API</span> → 粘贴按量付费 Key <span class="c"># 存入钥匙串</span></code></div>
+      </div>
+      <div class="step reveal">
+        <span class="no">3</span>
+        <h3>从源码构建（可选）</h3>
+        <p>仓库内一条脚本完成编译与打包，产物在 .build/ 目录。</p>
+        <div class="code"><button class="copy-btn" type="button">复制</button><code><span class="p">$</span>bash build_macos.sh     <span class="c"># 编译 + 打包 DMG</span></code></div>
+        <p class="path-note">macapp/build_macos.sh</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Pricing ================= -->
+<section class="sec" id="pricing">
+  <div class="container">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Pricing</div>
+      <h2>一次解锁，自带 Key 即用</h2>
+      <p>¥5.2 一次性解锁下载与安装；之后你只需要为「转写 + 纪要」的云端调用买单，用量直接与你的模型服务商结算。</p>
+    </div>
+    <div class="price-grid one">
+      <div class="price-card reveal">
+        <h3>自带 API Key</h3>
+        <p class="who">已有模型服务商的按量付费 API Key</p>
+        <div class="price-num">¥5.2<small>　一次解锁下载</small></div>
+        <ul class="price-list">
+          <li>支付后获得兑换码，在官网兑换即可下载 DMG</li>
+          <li>在「设置 → API」粘贴你的按量付费 Key，用量直接与服务商结算</li>
+          <li>转写、纪要、要素、法律复盘、音频回放全部功能开放</li>
+          <li>Key 存 macOS 钥匙串，仅本机使用</li>
+        </ul>
+        <div class="pay-btns"><a class="pay pay-free" href="#buy" data-buy>获取兑换码</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Download CTA ================= -->
+<section class="sec" id="download">
+  <div class="container">
+    <div class="dl reveal">
+      <h2>今晚，跑一次你自己的复盘</h2>
+      <p class="sub">原生 SwiftUI 实现 · Apple 芯片 · 无需安装依赖</p>
+      <div class="btns">
+        <a class="btn-primary" href="#buy" data-buy>
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M7.5 1.5c1.6 0 2.9 1.2 3 2.8 1.5.4 2.5 1.7 2.5 3.2 0 1.9-1.5 3.3-3.4 3.3H5.4C3.5 10.8 2 9.4 2 7.5c0-1.6 1.1-2.9 2.6-3.2.2-1.6 1.4-2.8 2.9-2.8z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M7.5 6v4M5.6 8.2 7.5 10l1.9-1.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          下载 for macOS（Apple 芯片）
+        </a>
+        <a class="btn-ghost" href="#quickstart">先看快速开始</a>
+      </div>
+      <p class="cost">
+        ¥5.2 一次性解锁下载；云端用量<b>自带按量付费 API Key</b>，与服务商直接结算。<br>
+        详见<a href="#pricing" style="color:var(--accent);font-weight:600">定价</a>。字幕本地生成，不重复计费。
+      </p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ================= Footer ================= -->
+<footer>
+  <div class="container foot">
+    <a class="brand" href="#top">
+      <svg width="18" height="18" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="19" height="19" rx="6" stroke="var(--accent)" stroke-width="1.6"/>
+        <path d="M6.5 11.5v-3M9.2 13.5v-7M11.9 12v-4M14.6 14v-8M17 11v-2" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+      MeetingScribe
+    </a>
+    <nav class="foot-links" aria-label="页脚导航">
+      <a href="#features">功能</a>
+      <a href="#pipeline">流程</a>
+      <a href="#pricing">定价</a>
+      <a href="#quickstart">快速开始</a>
+      <a href="#download">下载</a>
+      <a href="#">隐私政策</a>
+      <a href="#">使用条款</a>
+    </nav>
+    <div class="foot-copy">
+      <span>© 2026 MeetingScribe　会议录音复盘</span>
+      <span>会议录音复盘 · macOS 13+ · Apple 芯片</span>
+    </div>
+  </div>
+</footer>
+
+<!-- ================= Buy modal ================= -->
+<style>
+.buy-overlay{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(8,10,16,.55);backdrop-filter:blur(4px);padding:20px}
+.buy-overlay[hidden]{display:none}
+.buy-card{position:relative;max-width:440px;width:100%;background:var(--bg-2);border:1px solid var(--border);border-radius:16px;padding:26px 26px 22px;box-shadow:0 24px 64px rgba(0,0,0,.35)}
+.buy-card h3{margin:0 0 6px;font-size:19px}
+.buy-card .buy-price{font-size:13px;color:var(--text-2);margin:0 0 16px}
+.buy-card .buy-price b{color:var(--accent);font-size:17px}
+.buy-close{position:absolute;top:12px;right:14px;border:0;background:none;color:var(--text-3);font-size:20px;cursor:pointer;line-height:1;padding:4px}
+.buy-note{font-size:12.5px;color:var(--text-2);line-height:1.7;background:var(--bg-3);border:1px dashed var(--border);border-radius:10px;padding:10px 12px;margin:0 0 16px}
+.buy-form{display:flex;gap:8px}
+.buy-form input{flex:1;font:inherit;font-size:14px;letter-spacing:.06em;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text)}
+.buy-form button{font:inherit;font-size:14px;font-weight:600;padding:10px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
+.buy-form button:disabled{opacity:.5;cursor:default}
+.buy-msg{font-size:13px;margin:12px 0 0;color:var(--text-2)}
+.buy-msg.ok{color:#2e9e5b}
+.buy-msg.err{color:var(--risk-high)}
+.buy-dl{display:inline-block;margin-top:12px;font-size:14px;font-weight:600;color:#fff;background:var(--accent);border-radius:10px;padding:10px 18px;text-decoration:none}
+</style>
+<div class="buy-overlay" id="buyOverlay" hidden>
+  <div class="buy-card" role="dialog" aria-modal="true" aria-labelledby="buyTitle">
+    <button class="buy-close" id="buyClose" aria-label="关闭">×</button>
+    <h3 id="buyTitle">获取下载</h3>
+    <p class="buy-price"><b>¥5.2</b>　一次解锁 · 自带 API Key 配置即用</p>
+    <p class="buy-note">支付宝 / 微信在线购买接入中。内测阶段请通过购买渠道获取兑换码（形如 <code>MS-XXXX-XXXX</code>），在下方兑换即可获得 DMG 下载链接。</p>
+    <form class="buy-form" id="buyForm">
+      <input name="code" id="buyCode" placeholder="MS-••••-••••" autocomplete="off" spellcheck="false" maxlength="24" required>
+      <button type="submit" id="buyBtn">兑换下载</button>
+    </form>
+    <p class="buy-msg" id="buyMsg" role="status" hidden></p>
+    <a class="buy-dl" id="buyDl" hidden download>下载 MeetingScribe.dmg</a>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const overlay=document.getElementById('buyOverlay');
+  const msg=document.getElementById('buyMsg'),dl=document.getElementById('buyDl'),btn=document.getElementById('buyBtn');
+  const open=e=>{e.preventDefault();overlay.hidden=false;msg.hidden=true;dl.hidden=true;document.getElementById('buyCode').focus();};
+  document.querySelectorAll('[data-buy]').forEach(a=>a.addEventListener('click',open));
+  const close=()=>{overlay.hidden=true;};
+  document.getElementById('buyClose').addEventListener('click',close);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!overlay.hidden)close();});
+  document.getElementById('buyForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    btn.disabled=true;msg.hidden=false;msg.className='buy-msg';msg.textContent='兑换中…';dl.hidden=true;
+    try{
+      const r=await fetch('/functions/v1/app/api/redeem',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:document.getElementById('buyCode').value})});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok&&j.ok&&typeof (j.signedUrl||j.url)==='string'){
+        msg.textContent='兑换成功，链接 '+Math.round((j.expires_in||600)/60)+' 分钟内有效。若浏览器未自动下载，点下方按钮。';
+        msg.className='buy-msg ok';
+        dl.href=j.signedUrl||j.url;dl.hidden=false;dl.click();
+      }else{
+        const code=(j.error&&j.error.code)||j.error||'';
+        msg.textContent=code==='code_already_used'?'该兑换码已被使用。':code==='invalid_code'?'兑换码无效，请核对后重试。':'服务暂不可用，请稍后再试。';
+        msg.className='buy-msg err';
+      }
+    }catch(err){msg.textContent='网络异常，请稍后再试。';msg.className='buy-msg err';}
+    btn.disabled=false;
+  });
+})();
+</script>
+
+<script>
+(function(){
+  "use strict";
+  /* ---------- theme ---------- */
+  var KEY="meetingscribe-theme";
+  var root=document.documentElement;
+  var saved=null;
+  try{saved=localStorage.getItem(KEY);}catch(e){}
+  if(saved==="dark"||saved==="light"){root.setAttribute("data-theme",saved);}
+  document.getElementById("themeBtn").addEventListener("click",function(){
+    var next=root.getAttribute("data-theme")==="dark"?"light":"dark";
+    root.setAttribute("data-theme",next);
+    try{localStorage.setItem(KEY,next);}catch(e){}
+  });
+
+  /* ---------- download dropdown ---------- */
+  var dd=document.getElementById("navDd");
+  var btn=document.getElementById("navDdBtn");
+  btn.addEventListener("click",function(ev){
+    ev.stopPropagation();
+    var open=dd.classList.toggle("open");
+    btn.setAttribute("aria-expanded",open?"true":"false");
+  });
+  document.addEventListener("click",function(){dd.classList.remove("open");btn.setAttribute("aria-expanded","false");});
+  document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){dd.classList.remove("open");btn.setAttribute("aria-expanded","false");}});
+
+  /* ---------- copy buttons ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll(".copy-btn"),function(b){
+    b.addEventListener("click",function(){
+      var code=b.parentNode.querySelector("code");
+      var text=code?code.textContent:"";
+      function done(){
+        b.textContent="已复制";b.classList.add("ok");
+        setTimeout(function(){b.textContent="复制";b.classList.remove("ok");},1600);
+      }
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done,function(){fallback();});
+      }else{fallback();}
+      function fallback(){
+        var ta=document.createElement("textarea");
+        ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+        document.body.appendChild(ta);ta.select();
+        try{document.execCommand("copy");done();}catch(e){}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+
+  /* ---------- reveal on scroll ---------- */
+  var els=document.querySelectorAll(".reveal");
+  if("IntersectionObserver" in window){
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target);}
+      });
+    },{threshold:.12,rootMargin:"0px 0px -40px 0px"});
+    Array.prototype.forEach.call(els,function(el){io.observe(el);});
+  }else{
+    Array.prototype.forEach.call(els,function(el){el.classList.add("in");});
+  }
+})();
+</script>
+</body>
+</html>
