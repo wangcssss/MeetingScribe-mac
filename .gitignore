@@ -1,0 +1,5 @@
+.DS_Store
+macapp/.build/
+*.dmg
+macapp/Package/Sources/MeetingCore/Config.generated.swift
+官网/dist/

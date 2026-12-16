@@ -84,17 +84,43 @@ struct Shot {
         let makeKey = args.contains("--key")
         var failures = 0
 
-        // 整窗（侧栏 + 详情 + 状态栏）。
+        // 整窗（图标栏 + 主区 + 底部搜索胶囊）。
         // 不用 NavigationSplitView：它在离屏环境不实例化侧栏列，
         // 这里手工拼一个 HStack，视觉上等价。
         failures += await shootWindow(
             HStack(spacing: 0) {
-                SidebarView().frame(width: 240)
-                Divider()
-                DetailView().frame(maxWidth: .infinity)
+                IconRail(mode: .constant(.home))
+                HomeView(searchText: .constant(""),
+                         onStartRecording: {}, onImport: {}, onEstimator: {}, onAPI: {},
+                         onOpenMeeting: { _ in }, onShowAll: {})
+                    .frame(maxWidth: .infinity)
+            }
+            .overlay(alignment: .bottom) {
+                SearchPill(text: .constant(""))
+                    .frame(width: 420)
+                    .padding(.bottom, 26)
             }
             .environmentObject(state),
             to: outDir.appendingPathComponent("window.png"), width: 1180, height: 760, makeKey: makeKey)
+
+        // 首页单独一张（大按钮网格 + 最近会议），看排版细节用
+        failures += await shootWindow(
+            HomeView(searchText: .constant(""),
+                     onStartRecording: {}, onImport: {}, onEstimator: {}, onAPI: {},
+                     onOpenMeeting: { _ in }, onShowAll: {})
+                .environmentObject(state),
+            to: outDir.appendingPathComponent("home.png"), width: 1117, height: 760, makeKey: makeKey)
+
+        // 图标栏单独一张
+        failures += await shootWindow(IconRail(mode: .constant(.home)),
+                                      to: outDir.appendingPathComponent("rail.png"),
+                                      width: 63, height: 760, makeKey: makeKey)
+
+        // 会议列表单独一张
+        failures += await shootWindow(
+            MeetingListView(searchText: .constant(""), onlyWithReview: false, onOpen: { _ in })
+                .environmentObject(state),
+            to: outDir.appendingPathComponent("list.png"), width: 900, height: 760, makeKey: makeKey)
 
         // 侧栏
         failures += await shootWindow(SidebarView().environmentObject(state),
@@ -121,11 +147,15 @@ struct Shot {
         failures += await shootWindow(FactsPane(meeting: meeting).environmentObject(state),
                                       to: outDir.appendingPathComponent("facts.png"),
                                       width: 860, height: 700, makeKey: makeKey)
-        // 复盘页（只有带规则包的场景才有）
-        if meeting.review != nil {
-            failures += await shootWindow(ReviewPane(meeting: meeting).environmentObject(state),
+        // 复盘页（只有带规则包的场景才有）。
+        // 单独挑一条**真的生成了复盘**的会议 —— 默认选中的那条可能没有复盘，
+        // 那样这张图根本拍不出来，改版前后就无从对比。
+        if let reviewMeeting = state.meetings.first(where: { $0.review != nil }) {
+            failures += await shootWindow(ReviewPane(meeting: reviewMeeting).environmentObject(state),
                                           to: outDir.appendingPathComponent("review.png"),
                                           width: 860, height: 700, makeKey: makeKey)
+        } else {
+            print("  ⚠️ 没有带复盘的会议，跳过 review.png")
         }
         // 底部状态栏
         failures += await shootWindow(StatusBar(meeting: meeting).environmentObject(state),

@@ -3,6 +3,13 @@ import SwiftUI
 
 import UniformTypeIdentifiers
 
+/// App 外壳 —— 腾讯会议结构：
+/// **极窄图标栏 + 大留白主区**，三个主区状态（首页 / 会议列表 / 详情）。
+///
+/// 原来是 `NavigationSplitView`（220 pt 侧栏 + 详情）。改掉的原因是：
+/// 侧栏是给「文字列表」用的，而这个 App 已经有独立的主区，
+/// 再套一层侧栏等于把 220 pt 永远浪费在列表上，主区被挤成一条。
+/// 现在列表移到主区（按腾讯会议「全部会议」的做法），左栏只放导航。
 struct ContentView: View {
     @EnvironmentObject private var state: AppState
     @StateObject private var recorder = RecorderService()
@@ -11,35 +18,48 @@ struct ContentView: View {
     @State private var isImporting = false
     @State private var renamingMeeting: Meeting?
     @State private var toast: String?
+    /// 左栏当前在哪一屏。
+    @State private var railMode: RailMode = .home
+    /// 首页/列表页的搜索词。
+    @State private var searchText = ""
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView()
-                .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 300)
-        } detail: {
-            DetailView()
+        HStack(spacing: 0) {
+            IconRail(mode: $railMode)
+
+            ZStack {
+                switch railMode {
+                case .home:
+                    HomeView(searchText: $searchText,
+                             onStartRecording: { showRecorder = true },
+                             onImport: { isImporting = true },
+                             onEstimator: { showEstimator = true },
+                             onAPI: openSettings,
+                             onOpenMeeting: openMeeting,
+                             onShowAll: { railMode = .meetings })
+                case .meetings:
+                    MeetingListView(searchText: $searchText,
+                                    onlyWithReview: false,
+                                    onOpen: openMeeting)
+                case .reviews:
+                    MeetingListView(searchText: $searchText,
+                                    onlyWithReview: true,
+                                    onOpen: openMeeting)
+                case .detail:
+                    DetailView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                // 主操作：带文字的录音按钮，一眼知道是什么。
-                // 单独抽成子视图 —— 内联写在 ContentView 里会让类型检查器很难受。
-                RecorderButton { showRecorder = true }
-
-                Button {
-                    isImporting = true
-                } label: {
-                    // 箭头朝上 = 把文件送进 App（导入），避免和「下载」混淆
-                    Label("导入文件", systemImage: "square.and.arrow.up")
-                }
-                .help("从本地导入录音文件")
-
-                // 行动包入口：谈完话最先要的是「这对我意味着多少钱」
-                Button {
-                    showEstimator = true
-                } label: {
-                    Label("补偿估算", systemImage: "banknote")
-                }
-                .help("按《劳动合同法》第47条估算 N / N+1 / 2N")
+        .background(Theme.canvasBg)
+        // 底部居中的搜索胶囊（腾讯会议首页那一排）。
+        // 放在外层而不是 HomeView 里 —— 这样它相对**整个窗口**居中，
+        // 不会因为左边多了一条图标栏而偏右。
+        .overlay(alignment: .bottom) {
+            if railMode == .home {
+                SearchPill(text: $searchText)
+                    .frame(width: 420)
+                    .padding(.bottom, 26)
             }
         }
         .fileImporter(isPresented: $isImporting,
@@ -91,8 +111,8 @@ struct ContentView: View {
             if let message = toast ?? state.importNotice {
                 Text(message)
                     .padding(.horizontal, 16).padding(.vertical, 9)
-                    .background(.regularMaterial, in: Capsule())
-                    .shadow(radius: 6, y: 2)
+                    .background(Theme.card, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.cardStroke, lineWidth: 0.5))
                     .padding(.bottom, 24)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -108,6 +128,10 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .startRecording)) { _ in
             showRecorder = true
         }
+        // 选中会议就进详情 —— 导入完自动跳过去，用户不用自己去列表里找。
+        .onChange(of: state.selectedMeetingID) { _ in
+            if state.selectedMeetingID != nil { railMode = .detail }
+        }
         .safeAreaInset(edge: .top) {
             if let error = state.loadError {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -115,7 +139,7 @@ struct ContentView: View {
                     .foregroundStyle(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(.orange.opacity(0.12))
+                    .background(Theme.subtleFill)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -124,6 +148,19 @@ struct ContentView: View {
         .modifier(MenuCommands(isImporting: $isImporting,
                               renamingMeeting: $renamingMeeting,
                               showToast: showToast))
+    }
+
+    /// 打开一场会议：选中并进详情。
+    private func openMeeting(_ meeting: Meeting) {
+        state.selectedMeetingID = meeting.id
+        railMode = .detail
+    }
+
+    /// 打开 macOS 原生设置窗。
+    private func openSettings() {
+        NSApp.activate(ignoringOtherApps: true)
+        if NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) { return }
+        NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
     }
 
     func showToast(_ message: String) {
@@ -199,43 +236,5 @@ extension AudioPrep {
             return false
         }
         return allowedContentTypes.contains { type.conforms(to: $0) }
-    }
-}
-
-/// 工具栏上的「录音」按钮。
-///
-/// 用自定义样式而非 `.borderedProminent` —— macOS 26 的 Liquid Glass
-/// 工具栏会弱化 `.tint`，红色出不来。图标也自绘，不依赖新版 SF Symbol
-/// （`record.circle` 是 macOS 26 才有的符号，本项目部署目标是 macOS 13）。
-struct RecorderButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                ZStack {
-                    Circle().fill(Color.white)
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.red)
-                }
-                .frame(width: 16, height: 16)
-                Text("录音")
-                    .fontWeight(.medium)
-                    .foregroundStyle(.white)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(
-                Capsule().fill(
-                    LinearGradient(colors: [Color(red: 0.94, green: 0.27, blue: 0.25),
-                                             Color(red: 0.79, green: 0.16, blue: 0.16)],
-                                   startPoint: .top, endPoint: .bottom)
-                )
-            )
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .help("开始录音")
     }
 }
