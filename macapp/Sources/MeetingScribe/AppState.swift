@@ -589,15 +589,27 @@ public final class AppState: ObservableObject {
         }
     }
 
-    /// 为**已有复盘、还没有行动方案**的旧会议补生成行动方案（不重跑复盘，不再花钱核对）。
+    /// 正在生成行动方案的会议。
+    ///
+    /// 生成要走一次模型调用（几十秒到几分钟），界面上必须有反馈 ——
+    /// 之前点了按钮卡片一直空着，用户不知道是卡住了还是根本没点上。
+    @Published public var generatingPlanMeetingIDs: Set<UUID> = []
+
+    /// 为**已有复盘**生成（或重新生成）行动方案。
+    ///
+    /// 之前 guard 里带 `meeting.actionPlan == nil`，意思是**只能生成一次**：
+    /// 复盘重跑之后行动方案就再也刷新不了，两边口径会打架。
     public func generateActionPlan(meetingID: UUID) {
         guard let meeting = meetings.first(where: { $0.id == meetingID }),
               let review = meeting.review,
-              meeting.actionPlan == nil,
               !meeting.status.isBusy else { return }
         guard let pack = RulePackLibrary.pack(id: review.rulePackID) else { return }
-        Task { [weak self] in
+        guard !generatingPlanMeetingIDs.contains(meetingID) else { return }
+        generatingPlanMeetingIDs.insert(meetingID)
+        // 走串行队列：这也是一次模型调用，不能和队列里的转写并发。
+        jobQueue.enqueue { [weak self] in
             guard let self else { return }
+            defer { self.generatingPlanMeetingIDs.remove(meetingID) }
             let plan: ActionPlan
             if let generated = try? await self.client.makeActionPlan(review: review, pack: pack) {
                 plan = generated
@@ -831,25 +843,45 @@ public final class AppState: ObservableObject {
 
     // MARK: - 导出
 
+    /// 导出失败的原因。
+    ///
+    /// 之前 5 个导出方法全是 `catch { return nil }` —— 磁盘满、目录没了、
+    /// 没权限，用户点了**什么都没发生**，也不知道为什么。
+    /// 现在失败会把原因写到这里，界面弹一次 toast。
+    @Published public var exportError: String?
+
+    /// 写文件并把失败原因记下来。
+    private func write(_ text: String, base: String, ext: String) -> URL? {
+        let url = uniqueURL(base: base, ext: ext)
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            exportError = "导出失败：\(error.localizedDescription)"
+            print("[MeetingScribe] 导出失败：\(error.localizedDescription)")
+            return nil
+        }
+    }
+
     /// 导出复盘报告（Markdown，带法条出处）。
     public func exportReview(_ meeting: Meeting) -> URL? {
-        guard let review = meeting.review else { return nil }
+        guard let review = meeting.review else {
+            exportError = "这场会议还没有复盘报告可导出。"
+            return nil
+        }
         let pack = RulePackLibrary.pack(id: review.rulePackID)
         let text = MarkdownRenderer.reviewDocument(title: meeting.title,
                                                    review: review,
                                                    pack: pack,
                                                    facts: meeting.facts)
-        let url = uniqueURL(base: "\(meeting.title)-复盘", ext: "md")
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            return url
-        } catch {
-            return nil
-        }
+        return write(text, base: "\(meeting.title)-复盘", ext: "md")
     }
 
     public func exportMarkdown(_ meeting: Meeting) -> URL? {
-        guard let summary = meeting.summary else { return nil }
+        guard let summary = meeting.summary else {
+            exportError = "这场会议还没有纪要可导出。"
+            return nil
+        }
         let text = MarkdownRenderer.document(title: meeting.title,
                                             fileName: meeting.fileName,
                                             duration: meeting.duration,
@@ -857,47 +889,49 @@ public final class AppState: ObservableObject {
                                             summary: summary,
                                             speakerNames: meeting.speakerNames,
                                             aggregated: meeting.isWordLevel)
-        let url = uniqueURL(base: meeting.title, ext: "md")
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            return url
-        } catch {
-            return nil
-        }
+        return write(text, base: meeting.title, ext: "md")
     }
 
     public func exportTranscript(_ meeting: Meeting) -> URL? {
         let text = MarkdownRenderer.transcriptText(meeting.segments,
                                                   speakerNames: meeting.speakerNames,
                                                   aggregated: meeting.isWordLevel)
-        let url = uniqueURL(base: meeting.title + "-转写", ext: "txt")
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            return url
-        } catch {
-            return nil
-        }
+        return write(text, base: meeting.title + "-转写", ext: "txt")
     }
 
     public func exportSubtitle(_ meeting: Meeting) -> URL? {
-        guard let srt = meeting.subtitle else { return nil }
-        let url = uniqueURL(base: meeting.title, ext: "srt")
-        do {
-            try srt.write(to: url, atomically: true, encoding: .utf8)
-            return url
-        } catch {
+        guard let srt = meeting.subtitle else {
+            exportError = "这场会议还没有生成字幕。"
             return nil
         }
+        return write(srt, base: meeting.title, ext: "srt")
     }
 
-    /// 把当前列表里的会议合并导出成一个 Markdown 文件。
+    /// 把会议合并导出成一个 Markdown 文件。
     ///
     /// 合并而不是导出几十个文件 —— 复盘时常要横向对比多场会议的纪要，
-    /// 一个文件里翻起来方便得多。没搜索时就是「全部会议」。
-    public func exportAllMeetings() -> URL? {
-        let list = filteredMeetings.filter { $0.summary != nil }
-        guard !list.isEmpty else { return nil }
-        let documents = list.map { meeting in
+    /// 一个文件里翻起来方便得多。
+    ///
+    /// - Parameter scope: `.all` 导**全部**会议；`.filtered` 只导当前搜索/排序下看到的那批。
+    ///
+    /// 之前这个方法固定用 `filteredMeetings` —— 于是菜单写着「导出列表中所有会议纪要」，
+    /// 用户只要在搜索框里打一个字，导出结果就变成**搜索过滤后的那几场**，
+    /// 甚至搜不到东西时直接返回 nil（点了完全没反应）。名字和行为对不上。
+    public enum ExportScope {
+        case all
+        case filtered
+    }
+
+    public func exportAllMeetings(scope: ExportScope = .all) -> URL? {
+        let source = scope == .all ? meetings : filteredMeetings
+        let list = source.filter { $0.summary != nil }
+        guard !list.isEmpty else {
+            exportError = scope == .all
+                ? "还没有任何带纪要的会议可以导出。"
+                : "当前筛选结果里没有带纪要的会议。"
+            return nil
+        }
+        let documents = list.map { meeting -> String in
             guard let summary = meeting.summary else { return "" }
             return MarkdownRenderer.document(title: meeting.title,
                                              fileName: meeting.fileName,
@@ -908,13 +942,8 @@ public final class AppState: ObservableObject {
                                              aggregated: meeting.isWordLevel)
         }
         let text = documents.joined(separator: "\n\n---\n\n")
-        let url = uniqueURL(base: "全部会议纪要", ext: "md")
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            return url
-        } catch {
-            return nil
-        }
+        let name = scope == .all ? "全部会议纪要" : "筛选结果纪要"
+        return write(text, base: name, ext: "md")
     }
 
     private func uniqueURL(base: String, ext: String) -> URL {

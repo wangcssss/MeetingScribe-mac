@@ -123,6 +123,49 @@ struct QuietCapsuleButton: View {
     }
 }
 
+/// 复制到剪贴板的胶囊按钮。
+///
+/// **不要用 `QuietCapsuleButton` 代替它** —— 那个的 action 是 `() -> Void`，
+/// 把 `text()` 的返回值丢掉了，点了不会复制任何东西。
+/// （这个坑我踩过一次：把复盘页的 `CopyButton` 换成胶囊按钮后，复制功能静默失效。）
+struct CopyCapsuleButton: View {
+    let title: String
+    var systemImage: String = "doc.on.doc"
+    let text: () -> String
+
+    @State private var copied = false
+    @State private var hovering = false
+
+    var body: some View {
+        Button {
+            let value = text()
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(value, forType: .string)
+            copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: copied ? "checkmark" : systemImage)
+                    .font(.system(size: 11, weight: .medium))
+                Text(copied ? "已复制" : title).font(.system(size: 12.5))
+            }
+            .foregroundStyle(copied ? Theme.dynamic(light: 0x1F7A45, dark: 0x8FDDB2) : Theme.ink2)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule().fill(hovering ? Theme.subtleFill : Color.clear)
+            )
+            .overlay(
+                Capsule().strokeBorder(Theme.cardStroke, lineWidth: 0.5)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("复制到剪贴板")
+    }
+}
+
 // MARK: - 纯图标按钮
 
 /// 30×30 的纯图标圆钮：顶栏次操作与卡片右上角的图标组。

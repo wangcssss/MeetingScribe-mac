@@ -99,14 +99,25 @@ struct DetailView: View {
                         Button("导出完整转写") { exportTranscript(meeting) }
                         Button("导出 SRT 字幕") { exportSubtitle(meeting) }
                         Divider()
-                        Button("导出列表中所有会议纪要…") {
+                        Button("导出全部会议纪要…") {
                             NotificationCenter.default.post(name: .exportAllMeetings, object: nil)
                         }
+                        Button("只导出当前筛选出的会议…") {
+                            NotificationCenter.default.post(name: .exportFilteredMeetings, object: nil)
+                        }
                     } label: {
-                        // 箭头朝下 = 文件离开 App（导出），和导入（朝上）方向相反
-                        Label("导出", systemImage: "square.and.arrow.down")
+                        // 纯图标，**不挂 chevron** ——
+                        // 图标本身已经是「向下导出」，再挂一个下拉指示器就是双信号。
+                        Image(systemName: "square.and.arrow.down")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Theme.ink2)
+                            .frame(width: 30, height: 30)
                     }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
                     .disabled(meeting.segments.isEmpty)
+                    .help("导出纪要 / 复盘 / 转写 / 字幕")
 
                     Menu {
                         if !meeting.segments.isEmpty && !meeting.status.isBusy {
@@ -124,8 +135,15 @@ struct DetailView: View {
                         Divider()
                         Button("删除", role: .destructive) { deletingMeeting = meeting }
                     } label: {
-                        Label("更多", systemImage: "ellipsis.circle")
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Theme.ink2)
+                            .frame(width: 30, height: 30)
                     }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("更多操作")
                 }
             }
         }

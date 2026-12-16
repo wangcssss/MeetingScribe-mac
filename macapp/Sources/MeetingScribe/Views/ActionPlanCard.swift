@@ -8,6 +8,7 @@ import SwiftUI
 /// 这一层是 AdviceFilter 刻意留出的**唯一**允许写行动内容的版面 ——
 /// 代价是每条都必须挂清单内出处，chip 能点回复盘对应条目。
 struct ActionPlanCard: View {
+    @EnvironmentObject private var state: AppState
     let plan: ActionPlan
     let meeting: Meeting
     let pack: RulePack
@@ -16,7 +17,19 @@ struct ActionPlanCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader("接下来", systemImage: "list.clipboard")
+            SectionHeader("接下来", systemImage: "list.clipboard") {
+                // 之前行动方案**只能生成一次**（AppState 里 guard 了 actionPlan == nil），
+                // 复盘重跑之后这里就再也刷新不了，两边口径会打架。
+                // 现在给一个显式的「重新生成」入口。
+                if !state.generatingPlanMeetingIDs.contains(meeting.id) {
+                    IconCircleButton(systemImage: "arrow.clockwise",
+                                     help: "重新生成行动方案") {
+                        state.generateActionPlan(meetingID: meeting.id)
+                    }
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
             characterizationCard
             checklistCard
             deadlineCard

@@ -204,13 +204,25 @@ struct ReviewPane: View {
                             } else {
                                 Card {
                                     HStack(spacing: 10) {
-                                        Text("可单独补生成行动方案（定性 / 行动清单 / 时效倒计时），不会重跑复盘。")
-                                            .font(Theme.secondary)
-                                            .foregroundStyle(Theme.ink2)
+                                        if state.generatingPlanMeetingIDs.contains(meeting.id) {
+                                            // 生成要走一次模型调用（几十秒到几分钟）。
+                                            // 之前这里什么都不显示，用户不知道是卡住了还是没点上。
+                                            ProgressView()
+                                                .controlSize(.small)
+                                            Text("行动方案生成中…（要跑一次模型，通常几十秒）")
+                                                .font(Theme.secondary)
+                                                .foregroundStyle(Theme.ink2)
+                                        } else {
+                                            Text("可单独补生成行动方案（定性 / 行动清单 / 时效倒计时），不会重跑复盘。")
+                                                .font(Theme.secondary)
+                                                .foregroundStyle(Theme.ink2)
+                                        }
                                         Spacer()
-                                        BrandCapsuleButton(title: "生成行动方案",
-                                                          systemImage: "sparkles") {
-                                            state.generateActionPlan(meetingID: meeting.id)
+                                        if !state.generatingPlanMeetingIDs.contains(meeting.id) {
+                                            BrandCapsuleButton(title: "生成行动方案",
+                                                              systemImage: "sparkles") {
+                                                state.generateActionPlan(meetingID: meeting.id)
+                                            }
                                         }
                                     }
                                 }
@@ -276,7 +288,7 @@ struct ReviewPane: View {
     private func toolbar(_ proxy: ScrollViewProxy, review: Review?, rules: [RuleCheck]) -> some View {
         HStack(spacing: 8) {
             if let review {
-                QuietCapsuleButton(title: "复制报告", systemImage: "doc.on.doc") {
+                CopyCapsuleButton(title: "复制报告") {
                     MarkdownRenderer.plainReview(review, pack: pack,
                                                  plan: meeting.actionPlan,
                                                  deadlineReference: meeting.createdAt)

@@ -16,5 +16,7 @@ extension Notification.Name {
     static let exportMeetingMarkdown = Notification.Name("com.local.meetingscribe.exportMeetingMarkdown")
     static let exportReviewReport = Notification.Name("com.local.meetingscribe.exportReviewReport")
     static let exportAllMeetings = Notification.Name("com.local.meetingscribe.exportAllMeetings")
+    /// 只导出当前搜索/排序下看到的那批会议。
+    static let exportFilteredMeetings = Notification.Name("com.local.meetingscribe.exportFilteredMeetings")
     static let deleteMeeting = Notification.Name("com.local.meetingscribe.deleteMeeting")
 }

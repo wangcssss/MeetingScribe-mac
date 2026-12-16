@@ -122,10 +122,6 @@ struct Shot {
                 .environmentObject(state),
             to: outDir.appendingPathComponent("list.png"), width: 900, height: 760, makeKey: makeKey)
 
-        // 侧栏
-        failures += await shootWindow(SidebarView().environmentObject(state),
-                                      to: outDir.appendingPathComponent("sidebar.png"),
-                                      width: 240, height: 760, makeKey: makeKey)
         // 纪要页
         failures += await shootWindow(SummaryPane(meeting: meeting).environmentObject(state),
                                       to: outDir.appendingPathComponent("summary.png"),

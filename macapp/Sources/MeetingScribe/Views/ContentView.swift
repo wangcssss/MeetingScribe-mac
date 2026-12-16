@@ -57,9 +57,12 @@ struct ContentView: View {
         // 不会因为左边多了一条图标栏而偏右。
         .overlay(alignment: .bottom) {
             if railMode == .home {
-                SearchPill(text: $searchText)
-                    .frame(width: 420)
-                    .padding(.bottom, 26)
+                SearchPill(text: $searchText) {
+                    // 回车 = 去完整列表里看（首页只显示最近几条）
+                    railMode = .meetings
+                }
+                .frame(width: 420)
+                .padding(.bottom, 26)
             }
         }
         .fileImporter(isPresented: $isImporting,
@@ -124,6 +127,13 @@ struct ContentView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                 if state.importNotice != nil { state.importNotice = nil }
             }
+        }
+        // 导出失败要告诉用户原因 —— 之前是 catch 后 return nil，
+        // 用户点了**什么都没发生**，也不知道为什么。
+        .onChange(of: state.exportError) { message in
+            guard let message, !message.isEmpty else { return }
+            showToast(message)
+            state.exportError = nil
         }
         .onReceive(NotificationCenter.default.publisher(for: .startRecording)) { _ in
             showRecorder = true
@@ -205,10 +215,11 @@ struct MenuCommands: ViewModifier {
                 showToast("已导出到 \(url.lastPathComponent)")
             }
             .onReceive(NotificationCenter.default.publisher(for: .exportAllMeetings)) { _ in
-                guard let url = state.exportAllMeetings() else {
-                    showToast("没有可导出的会议")
-                    return
-                }
+                guard let url = state.exportAllMeetings(scope: .all) else { return }
+                showToast("已导出到 \(url.lastPathComponent)")
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .exportFilteredMeetings)) { _ in
+                guard let url = state.exportAllMeetings(scope: .filtered) else { return }
                 showToast("已导出到 \(url.lastPathComponent)")
             }
     }
