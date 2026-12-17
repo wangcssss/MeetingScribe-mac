@@ -10,13 +10,23 @@ public struct HomeView: View {
     @Binding public var search: String
     let onOpen: (Meeting) -> Void
     let onShowAll: () -> Void
+    /// 新建一场会议（外层负责「音频会上传」的确认）。
+    let onImport: (String) -> Void
+    let onSettings: () -> Void
+    let onEstimator: () -> Void
 
     public init(search: Binding<String>,
                 onOpen: @escaping (Meeting) -> Void,
-                onShowAll: @escaping () -> Void) {
+                onShowAll: @escaping () -> Void,
+                onImport: @escaping (String) -> Void,
+                onSettings: @escaping () -> Void,
+                onEstimator: @escaping () -> Void) {
         _search = search
         self.onOpen = onOpen
         self.onShowAll = onShowAll
+        self.onImport = onImport
+        self.onSettings = onSettings
+        self.onEstimator = onEstimator
     }
 
     public var body: some View {
@@ -53,13 +63,17 @@ public struct HomeView: View {
     private var actions: some View {
         HStack(spacing: T.s8) {
             action("开始录音", "mic.fill", "现场录一段") {
-                Task { await store.importDemo(title: "新录音 " + Self.timeLabel(), scene: store.defaultScene) }
+                onImport("录音 " + Self.timeLabel())
             }
             action("导入音频", "square.and.arrow.down", "本地音频文件") {
-                Task { await store.importDemo(title: "导入的录音 " + Self.timeLabel(), scene: store.defaultScene) }
+                onImport("导入的录音 " + Self.timeLabel())
             }
-            action("补偿估算", "banknote", "N / N+1 / 2N") {}
-            action("API 设置", "key.fill", store.defaultScene == .layoff ? "默认场景：裁员沟通" : "默认场景：\(store.defaultScene.rawValue)") {}
+            action("补偿估算", "banknote", "N / N+1 / 2N") {
+                onEstimator()
+            }
+            action("API 设置", "key.fill", store.defaultScene == .layoff ? "默认场景：裁员沟通" : "默认场景：\(store.defaultScene.rawValue)") {
+                onSettings()
+            }
         }
     }
 
@@ -142,10 +156,12 @@ public struct HomeView: View {
 }
 
 /// 一行会议。行内用发丝线分隔，不用卡片边框 —— 密的时候边框会变成噪点。
-struct MeetingRow: View {
+public struct MeetingRow: View {
     let meeting: Meeting
 
-    var body: some View {
+    public init(meeting: Meeting) { self.meeting = meeting }
+
+    public var body: some View {
         HStack(alignment: .top, spacing: T.s12) {
             VStack(alignment: .leading, spacing: T.s4) {
                 Text(meeting.title)

@@ -35,7 +35,8 @@ struct Shot {
 
         // 首页
         failures += await shoot(
-            HomeView(search: .constant(""), onOpen: { _ in }, onShowAll: {}),
+            HomeView(search: .constant(""), onOpen: { _ in }, onShowAll: {},
+                     onImport: { _ in }, onSettings: {}, onEstimator: {}),
             env: store,
             to: outDir.appendingPathComponent("home.png"), w: 1180, h: 780)
 

@@ -61,7 +61,17 @@ export SDKROOT="$SDK"
 
 case "${1:-debug}" in
     test)
-        swift test
+        # Swift Testing 的 `@Test` / `@Suite` 是宏，编译时要加载
+        # `libTestingMacros.dylib`。它在 CLT 里的位置是
+        # `usr/lib/swift/host/plugins/testing/` —— **子目录**里，
+        # SPM 默认不一定扫得到（实测时好时坏）。
+        # 显式指定就稳定了。
+        MACRO_PLUGIN="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib"
+        if [ -f "$MACRO_PLUGIN" ]; then
+            swift test -Xswiftc -load-plugin-library -Xswiftc "$MACRO_PLUGIN"
+        else
+            swift test
+        fi
         ;;
     release)
         swift build -c release

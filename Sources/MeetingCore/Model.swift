@@ -258,11 +258,17 @@ public struct Fact: Identifiable, Codable, Hashable, Sendable {
 
 public struct Review: Codable, Hashable, Sendable {
     public var rulePackID: String
+    /// 报告生成时间 —— 导出时要写上，报告才有时效意义。
+    public var generatedAt: Date
     public var findings: [Finding]
     public var evidence: [EvidenceItem]
 
-    public init(rulePackID: String, findings: [Finding], evidence: [EvidenceItem]) {
+    public init(rulePackID: String,
+                generatedAt: Date = Date(),
+                findings: [Finding],
+                evidence: [EvidenceItem]) {
         self.rulePackID = rulePackID
+        self.generatedAt = generatedAt
         self.findings = findings
         self.evidence = evidence
     }

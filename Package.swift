@@ -32,7 +32,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MeetingCoreTests",
-            dependencies: ["MeetingCore"]
+            dependencies: ["MeetingCore", "MeetingUI"]
         ),
     ]
 )

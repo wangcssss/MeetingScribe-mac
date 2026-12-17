@@ -12,6 +12,7 @@ enum RailMode: Hashable {
 /// 塞进侧栏只会把主区挤窄还看不清。
 struct IconRail: View {
     @Binding var mode: RailMode
+    let onSettings: () -> Void
 
     var body: some View {
         VStack(spacing: T.s12) {
@@ -38,7 +39,7 @@ struct IconRail: View {
 
             Spacer(minLength: 0)
 
-            Button {} label: {
+            Button(action: onSettings) {
                 Image(systemName: "gearshape")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(T.ink2)
@@ -88,19 +89,25 @@ public struct AppShell: View {
     @EnvironmentObject private var store: AppStore
     @State private var mode: RailMode = .home
     @State private var search = ""
+    @State private var showSettings = false
+    @State private var showEstimator = false
+    @State private var pendingImportTitle: String?
 
     public init() {}
 
     public var body: some View {
         HStack(spacing: 0) {
-            IconRail(mode: $mode)
+            IconRail(mode: $mode, onSettings: { showSettings = true })
 
             Group {
                 switch mode {
                 case .home:
                     HomeView(search: $search,
                              onOpen: { open($0) },
-                             onShowAll: { mode = .meetings })
+                             onShowAll: { mode = .meetings },
+                             onImport: { pendingImportTitle = $0 },
+                             onSettings: { showSettings = true },
+                             onEstimator: { showEstimator = true })
                 case .meetings:
                     MeetingListView(search: $search, onlyWithReview: false) { open($0) }
                 case .reviews:
@@ -118,10 +125,47 @@ public struct AppShell: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(T.canvas)
         }
+        .sheet(isPresented: $showSettings) { SettingsSheet().environmentObject(store) }
+        .sheet(isPresented: $showEstimator) { EstimatorSheet() }
+        // 导入前必须告知「音频会离开本机」—— 这是产品的底线，不是可选项。
+        .confirmationDialog(
+            "音频会上传到模型服务商",
+            isPresented: Binding(get: { pendingImportTitle != nil },
+                                 set: { if !$0 { pendingImportTitle = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let title = pendingImportTitle {
+                Button("继续并开始转写") {
+                    let t = title
+                    Task { await store.createMeeting(title: t, scene: store.defaultScene) }
+                    self.pendingImportTitle = nil
+                }
+            }
+            Button("取消", role: .cancel) { pendingImportTitle = nil }
+        } message: {
+            Text("转写、要素与复盘都在 MiniMax 的云端接口完成：音频会整段上传，识别结束后才丢弃。"
+                 + "会议记录与归档音频留在本机。")
+        }
+        // ⌘O 导入录音 —— 之前这个通知**没人接**，按了没反应。
+        .onReceive(NotificationCenter.default.publisher(for: .importAudio)) { _ in
+            mode = .home
+            pendingImportTitle = "导入的录音 " + Self.timeLabel()
+        }
+        // ⌘F 搜索会议 —— 之前只有列表页在接收，在首页/详情页按了没反应。
+        .onReceive(NotificationCenter.default.publisher(for: .focusMeetingSearch)) { _ in
+            mode = .meetings
+            store.pendingSearchFocus = true
+        }
     }
 
     private func open(_ meeting: Meeting) {
         store.select(meeting.id)
         mode = .detail
+    }
+
+    private static func timeLabel() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f.string(from: Date())
     }
 }

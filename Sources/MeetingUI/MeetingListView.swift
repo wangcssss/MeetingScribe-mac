@@ -87,6 +87,14 @@ public struct MeetingListView: View {
         .onReceive(NotificationCenter.default.publisher(for: .focusMeetingSearch)) { _ in
             searchFocused = true
         }
+        .onAppear {
+            // ⌘F 是从别的页面切过来的：通知发的时候这一页还没挂载，
+            // onReceive 不会触发 —— 所以这里补一次。
+            if store.pendingSearchFocus {
+                store.pendingSearchFocus = false
+                searchFocused = true
+            }
+        }
     }
 
     private var searchField: some View {
