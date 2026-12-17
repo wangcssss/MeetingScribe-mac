@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<!-- 非沙盒分发（Developer ID）。单静态二进制、不加载外部动态库，
-	     因此保留 hardened runtime 的全部默认防护（含库校验），
-	     不需要任何放宽类 entitlement。麦克风采集在非沙盒下无需权限位。 -->
-</dict>
-</plist>
